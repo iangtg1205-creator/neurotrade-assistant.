@@ -17,8 +17,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Build debug APK (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4 5; do
+            echo "Gradle build attempt ${attempt}/5"
+            if gradle assembleDebug --no-daemon --max-workers=2; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 20))
+              echo "Build failed; waiting ${delay}s before retry..."
+              sleep "$delay"
+            fi
+          done
+          echo "Gradle build failed after 5 attempts."
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: neurotrade-assistant-debug-apk
